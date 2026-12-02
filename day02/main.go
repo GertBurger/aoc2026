@@ -14,7 +14,8 @@ func main() {
 	}
 	input := strings.TrimSpace(string(inputBytes))
 
-	fmt.Printf("Part1 input is %d\n", part1(input))
+	fmt.Printf("\n\nPart1 input is %d\n", part1(input))
+	fmt.Printf("Part2 input is %d\n\n\n", part2(input))
 }
 
 func part1(data string) int {
@@ -40,4 +41,31 @@ func part1(data string) int {
 	}
 
 	return total
+}
+
+func part2(data string) int {
+	nd := ""
+	best := 0
+	besti := -1
+
+	used := make([]bool, len(data))
+
+	for range len(data) {
+		for i, char := range data {
+			if used[i] {
+				continue
+			}
+			cur := part1(nd + string(char))
+
+			if cur > best {
+				best = cur
+				besti = i
+			}
+
+		}
+		nd += string(data[besti])
+		used[besti] = true
+	}
+
+	return part1(nd)
 }
