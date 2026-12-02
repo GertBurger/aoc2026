@@ -44,15 +44,28 @@ func distance(length int, start int, end int) int {
 	}
 }
 
+const order = "roygbv"
+
+var colorIndex = func() (t [256]int) {
+	for i := range t {
+		t[i] = -1234
+	}
+
+	for i := range len(order) {
+		t[order[i]] = i
+	}
+
+	return
+}()
+
 func part1(data string) int {
 	total := 0
-	order := "roygbv"
 	length := len(order)
 
 	start := 0
 
 	for _, char := range data {
-		end := strings.IndexRune(order, char)
+		end := colorIndex[char]
 		total += distance(length, start, end)
 		start = end
 	}
@@ -61,12 +74,11 @@ func part1(data string) int {
 }
 
 func part2(data string) int {
-	order := "roygbv"
-	length := len(order)
 	best := 0
 	besti := -1
 	start := 0
 	total := 0
+	length := len(order)
 
 	used := make([]bool, len(data))
 
@@ -76,7 +88,7 @@ func part2(data string) int {
 				continue
 			}
 
-			end := strings.IndexRune(order, char)
+			end := colorIndex[char]
 			cur := distance(length, start, end)
 
 			if cur > best {
@@ -88,7 +100,7 @@ func part2(data string) int {
 
 		newPos := data[besti]
 		used[besti] = true
-		start = strings.IndexByte(order, newPos)
+		start = colorIndex[newPos]
 		total += best
 		best = 0
 	}
