@@ -9,17 +9,33 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 func main() {
-	data, err := os.ReadFile("input.txt")
+	inputBytes, err := os.ReadFile("input.txt")
 	if err != nil {
 		log.Fatal(err)
 	}
+	input := strings.TrimSpace(string(inputBytes))
 
+	start := time.Now()
+	p1 := part1(input)
+	fmt.Printf("Part1 input is %d (%s)\n", p1, ms(time.Since(start)))
+
+	start = time.Now()
+	p2 := part2(input)
+	fmt.Printf("Part2 input is %d (%s)\n", p2, ms(time.Since(start)))
+}
+
+func ms(d time.Duration) string {
+	return fmt.Sprintf("%010.6fms", float64(d)/float64(time.Millisecond))
+}
+
+func byFrequency(data string) []int {
 	counts := make(map[int]int)
 
-	for _, s := range strings.Fields(string(data)) {
+	for _, s := range strings.Fields(data) {
 		n, err := strconv.Atoi(s)
 		if err != nil {
 			log.Fatal(err)
@@ -28,16 +44,18 @@ func main() {
 		counts[n]++
 	}
 
-	keys := slices.SortedFunc(maps.Keys(counts), func(a, b int) int {
+	return slices.SortedFunc(maps.Keys(counts), func(a, b int) int {
 		return cmp.Compare(counts[a], counts[b])
 	})
+}
 
-	smallest := keys[:3]
-	largest := keys[len(keys)-3:]
+func part1(data string) int {
+	keys := byFrequency(data)
+	return keys[0] * keys[1] * keys[2]
+}
 
-	ss := smallest[0] * smallest[1] * smallest[2]
-	sl := largest[0] * largest[1] * largest[2]
-
-	fmt.Printf("Min are %d\n", ss)
-	fmt.Printf("Max are %d\n", sl)
+func part2(data string) int {
+	keys := byFrequency(data)
+	n := len(keys)
+	return keys[n-3] * keys[n-2] * keys[n-1]
 }
