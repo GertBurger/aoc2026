@@ -39,9 +39,9 @@ func distance(length int, start int, end int) int {
 
 	if start == end {
 		return length
-	} else {
-		return ((end - start) + length) % length
 	}
+
+	return ((end - start) + length) % length
 }
 
 const order = "roygbv"
@@ -64,7 +64,8 @@ func part1(data string) int {
 
 	start := 0
 
-	for _, char := range data {
+	for i := range len(data) {
+		char := data[i]
 		end := colorIndex[char]
 		total += distance(length, start, end)
 		start = end
@@ -83,7 +84,8 @@ func part2(data string) int {
 	used := make([]bool, len(data))
 
 	for range len(data) {
-		for i, char := range data {
+		for i := range len(data) {
+			char := data[i]
 			if used[i] {
 				continue
 			}
