@@ -28,35 +28,45 @@ func ms(d time.Duration) string {
 	return fmt.Sprintf("%010.6fms", float64(d)/float64(time.Millisecond))
 }
 
+func distance(length int, start int, end int) int {
+	if start < 0 || start >= length {
+		log.Fatalf("Start is %d", start)
+	}
+
+	if end < 0 || end >= length {
+		log.Fatalf("End is %d", end)
+	}
+
+	if start == end {
+		return length
+	} else {
+		return ((end - start) + length) % length
+	}
+}
+
 func part1(data string) int {
 	total := 0
 	order := "roygbv"
-	pos := 'r'
+	length := len(order)
+
+	start := 0
 
 	for _, char := range data {
-		cp := strings.IndexRune(order, pos)
-		np := strings.IndexRune(order, char)
-
-		if cp == -1 || np == -1 {
-			log.Fatalf("cp is %d and np is %d", cp, np)
-		}
-
-		if np == cp {
-			total += len(order)
-		} else {
-			total += ((np - cp) + len(order)) % len(order)
-		}
-
-		pos = char
+		end := strings.IndexRune(order, char)
+		total += distance(length, start, end)
+		start = end
 	}
 
 	return total
 }
 
 func part2(data string) int {
-	nd := ""
+	order := "roygbv"
+	length := len(order)
 	best := 0
 	besti := -1
+	start := 0
+	total := 0
 
 	used := make([]bool, len(data))
 
@@ -65,7 +75,9 @@ func part2(data string) int {
 			if used[i] {
 				continue
 			}
-			cur := part1(nd + string(char))
+
+			end := strings.IndexRune(order, char)
+			cur := distance(length, start, end)
 
 			if cur > best {
 				best = cur
@@ -73,9 +85,13 @@ func part2(data string) int {
 			}
 
 		}
-		nd += string(data[besti])
+
+		newPos := data[besti]
 		used[besti] = true
+		start = strings.IndexByte(order, newPos)
+		total += best
+		best = 0
 	}
 
-	return part1(nd)
+	return total
 }
