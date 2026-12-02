@@ -20,6 +20,7 @@ import (
 	"log"
 	"os"
 	"strings"
+	"time"
 )
 
 func main() {
@@ -29,8 +30,17 @@ func main() {
 	}
 	input := strings.TrimSpace(string(inputBytes))
 
-	fmt.Printf("Part1 input is %d\n", part1(input))
-	fmt.Printf("Part2 input is %d\n", part2(input))
+	start := time.Now()
+	p1 := part1(input)
+	fmt.Printf("Part1 input is %d (%s)\n", p1, ms(time.Since(start)))
+
+	start = time.Now()
+	p2 := part2(input)
+	fmt.Printf("Part2 input is %d (%s)\n", p2, ms(time.Since(start)))
+}
+
+func ms(d time.Duration) string {
+	return fmt.Sprintf("%010.6fms", float64(d)/float64(time.Millisecond))
 }
 
 func part1(data string) int {
@@ -47,7 +57,10 @@ if [[ ! -f main_test.go ]]; then
 	cat >main_test.go <<'EOF'
 package main
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestPart1(t *testing.T) {
 	tests := []struct {
@@ -59,7 +72,11 @@ func TestPart1(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			if got := part1(tt.input); got != tt.want {
+			start := time.Now()
+			got := part1(tt.input)
+			t.Logf("took %s", ms(time.Since(start)))
+
+			if got != tt.want {
 				t.Errorf("part1(%q) = %d, want %d", tt.input, got, tt.want)
 			}
 		})
@@ -76,7 +93,11 @@ func TestPart2(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			if got := part2(tt.input); got != tt.want {
+			start := time.Now()
+			got := part2(tt.input)
+			t.Logf("took %s", ms(time.Since(start)))
+
+			if got != tt.want {
 				t.Errorf("part2(%q) = %d, want %d", tt.input, got, tt.want)
 			}
 		})

@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"strings"
+	"time"
 )
 
 func main() {
@@ -14,8 +15,17 @@ func main() {
 	}
 	input := strings.TrimSpace(string(inputBytes))
 
-	fmt.Printf("\n\nPart1 input is %d\n", part1(input))
-	fmt.Printf("Part2 input is %d\n\n\n", part2(input))
+	start := time.Now()
+	p1 := part1(input)
+	fmt.Printf("\n\nPart1 input is %d (%s)\n", p1, ms(time.Since(start)))
+
+	start = time.Now()
+	p2 := part2(input)
+	fmt.Printf("Part2 input is %d (%s)\n\n\n", p2, ms(time.Since(start)))
+}
+
+func ms(d time.Duration) string {
+	return fmt.Sprintf("%010.6fms", float64(d)/float64(time.Millisecond))
 }
 
 func part1(data string) int {
