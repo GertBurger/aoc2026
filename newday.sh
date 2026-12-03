@@ -58,26 +58,33 @@ if [[ ! -f main_test.go ]]; then
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
 
 func TestPart1(t *testing.T) {
 	tests := []struct {
-		input string
-		want  int
+		file string
+		want int
 	}{
-		{"", 0},
+		{"example1.txt", 0},
 	}
 
 	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
+		t.Run(tt.file, func(t *testing.T) {
+			b, err := os.ReadFile(filepath.Join("testdata", tt.file))
+			if err != nil {
+				t.Fatal(err)
+			}
+
 			start := time.Now()
-			got := part1(tt.input)
+			got := part1(string(b))
 			t.Logf("got %d, took %s", got, ms(time.Since(start)))
 
 			if got != tt.want {
-				t.Errorf("part1(%q) = %d, want %d", tt.input, got, tt.want)
+				t.Errorf("part1(%s) = %d, want %d", tt.file, got, tt.want)
 			}
 		})
 	}
@@ -85,25 +92,43 @@ func TestPart1(t *testing.T) {
 
 func TestPart2(t *testing.T) {
 	tests := []struct {
-		input string
-		want  int
+		file string
+		want int
 	}{
-		{"", 0},
+		{"example1.txt", 0},
 	}
 
 	for _, tt := range tests {
-		t.Run(tt.input, func(t *testing.T) {
+		t.Run(tt.file, func(t *testing.T) {
+			b, err := os.ReadFile(filepath.Join("testdata", tt.file))
+			if err != nil {
+				t.Fatal(err)
+			}
+
 			start := time.Now()
-			got := part2(tt.input)
+			got := part2(string(b))
 			t.Logf("got %d, took %s", got, ms(time.Since(start)))
 
 			if got != tt.want {
-				t.Errorf("part2(%q) = %d, want %d", tt.input, got, tt.want)
+				t.Errorf("part2(%s) = %d, want %d", tt.file, got, tt.want)
 			}
 		})
 	}
 }
 EOF
+fi
+
+mkdir -p testdata
+if [[ ! -f testdata/example1.txt ]]; then
+	touch testdata/example1.txt
+fi
+
+if [[ ! -f run.sh ]]; then
+	cat >run.sh <<'EOF'
+#!/usr/bin/env bash
+go test -v -failfast && go run .
+EOF
+	chmod +x run.sh
 fi
 
 aocli get
