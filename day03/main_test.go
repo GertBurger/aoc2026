@@ -54,6 +54,9 @@ func TestPart2(t *testing.T) {
 		{"six1.txt", 6},
 		{"six2.txt", 6},
 		{"one4.txt", 5},
+		{"gert1.txt", 2},
+		{"gert2.txt", 6},
+		{"gert3.txt", 2},
 		{"full7.txt", 196},
 	}
 
