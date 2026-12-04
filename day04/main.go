@@ -71,5 +71,6 @@ func solveBarcode(line string) int {
 }
 
 func part2(data string) int {
-	return 0
+	data = strings.ReplaceAll(data, "\n", "")
+	return solveBarcode(data)
 }

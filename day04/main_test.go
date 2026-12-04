@@ -38,7 +38,7 @@ func TestPart2(t *testing.T) {
 		file string
 		want int
 	}{
-		{"example1.txt", 0},
+		{"example2.txt", 16},
 	}
 
 	for _, tt := range tests {
