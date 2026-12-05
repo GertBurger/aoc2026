@@ -126,7 +126,8 @@ fi
 if [[ ! -f run.sh ]]; then
 	cat >run.sh <<'EOF'
 #!/usr/bin/env bash
-go test -v -failfast && go run .
+echo -e "\n\n========= Run at $(date '+%Y-%m-%d %H:%M:%S') ========="
+time { go test -v -failfast && go run .; }
 EOF
 	chmod +x run.sh
 fi
