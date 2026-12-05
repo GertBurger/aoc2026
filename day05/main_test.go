@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"path/filepath"
 	"testing"
 	"time"
 )
@@ -19,11 +18,16 @@ func TestCalc(t *testing.T) {
 		{"[123] [oct]", 173},
 		{"[123] [oct] [oct]", 255},
 		{"[123] [bksp] [bksp]", 1},
+		{"[8192] [*2]", 8192},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.cmds, func(t *testing.T) {
-			got := calc(parseCommands(tt.cmds))
+			got := 0
+
+			for _, cmd := range parseCommands(tt.cmds) {
+				got = calc(got, cmd)
+			}
 
 			if got != tt.want {
 				t.Errorf("calc(%s) = %d, want %d", tt.cmds, got, tt.want)
@@ -38,12 +42,13 @@ func TestPart1(t *testing.T) {
 		steps int
 		want  int
 	}{
-		{"example1.txt", 3, 4268},
+		{"testdata/example1.txt", 3, 4268},
+		{"input.txt", 3, 24342},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.file, func(t *testing.T) {
-			b, err := os.ReadFile(filepath.Join("testdata", tt.file))
+			b, err := os.ReadFile(tt.file)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -64,12 +69,13 @@ func TestPart2(t *testing.T) {
 		file string
 		want int
 	}{
-		{"example1.txt", 0},
+		{"testdata/example1.txt", 35332647},
+		{"input.txt", 38080805},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.file, func(t *testing.T) {
-			b, err := os.ReadFile(filepath.Join("testdata", tt.file))
+			b, err := os.ReadFile(tt.file)
 			if err != nil {
 				t.Fatal(err)
 			}

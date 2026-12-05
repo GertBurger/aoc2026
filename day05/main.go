@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"strconv"
 	"strings"
@@ -84,15 +85,16 @@ func ms(d time.Duration) string {
 
 func part1(data string, steps int) int {
 	cmds := parseCommands(data)
-	log.Printf("cmds is %v", cmds)
-
-	numbers := combinations(cmds, steps)
+	numbers := combinationsFixed(cmds, steps)
 	total := sumNumbers(numbers)
 	return total
 }
 
 func part2(data string) int {
-	return 0
+	cmds := parseCommands(data)
+	numbers := combinationsUnique(cmds)
+	total := sumNumbers(numbers)
+	return total
 }
 
 func sumNumbers(numbers map[int]bool) int {
@@ -105,76 +107,70 @@ func sumNumbers(numbers map[int]bool) int {
 	return total
 }
 
-func combinations(cmds []Cmd, steps int) map[int]bool {
+func combinationsFixed(cmds []Cmd, steps int) map[int]bool {
 	numbers := map[int]bool{0: true}
 
-	save := func(cmds []Cmd) {
-		num := calc(cmds)
-		numbers[num] = true
+	for range steps {
+		oldNumbers := maps.Clone(numbers)
+		for num := range oldNumbers {
+			for _, cmd := range cmds {
+				newNum := calc(num, cmd)
+				numbers[newNum] = true
+			}
+		}
 	}
-
-	product(cmds, steps, save)
 
 	return numbers
 }
 
-func calc(cmds []Cmd) int {
-	num := 0
+func combinationsUnique(cmds []Cmd) map[int]bool {
+	numbers := map[int]bool{0: true}
 
-	for _, cmd := range cmds {
-		switch cmd.op {
-		case OpNum:
-			num *= 10
-			num += cmd.opr1
-		case OpMult:
-			num *= cmd.opr1
-		case OpDiv:
-			num /= cmd.opr1
-		case OpSwap:
-			newNum, err := strconv.Atoi(strings.ReplaceAll(strconv.Itoa(num), strconv.Itoa(cmd.opr1), strconv.Itoa(cmd.opr2)))
-			if err != nil {
-				log.Fatalf("Failed to convert string to number: %v", err)
+	for foundNew := true; foundNew; {
+		oldNumbers := maps.Clone(numbers)
+		for num := range oldNumbers {
+			for _, cmd := range cmds {
+				newNum := calc(num, cmd)
+				numbers[newNum] = true
 			}
-			num = newNum
-		case OpOct:
-			newNum, err := strconv.ParseInt(strconv.FormatInt(int64(num), 8), 10, 0)
-			if err != nil {
-				log.Fatalf("failed to convert int: %v", err)
-			}
-			num = int(newNum)
-		case OpBksp:
-			num /= 10
 		}
-	}
 
-	log.Printf("calc(%v) -> %d", cmds, num)
-	return num
+		foundNew = len(numbers) > len(oldNumbers)
+	}
+	return numbers
 }
 
-func product(cmds []Cmd, steps int, save func([]Cmd)) {
-	idx := make([]int, steps)
-	out := make([]Cmd, steps)
-	mItem := len(cmds) - 1
+func calc(num int, cmd Cmd) int {
+	newNum := 0
 
-	for {
-		for i, j := range idx {
-			out[i] = cmds[j]
+	switch cmd.op {
+	case OpNum:
+		newNum = num * 10
+		newNum += cmd.opr1
+	case OpMult:
+		newNum = num * cmd.opr1
+	case OpDiv:
+		newNum = num / cmd.opr1
+	case OpSwap:
+		swappedNum, err := strconv.Atoi(strings.ReplaceAll(strconv.Itoa(num), strconv.Itoa(cmd.opr1), strconv.Itoa(cmd.opr2)))
+		if err != nil {
+			log.Fatalf("Failed to convert string to number: %v", err)
 		}
-		save(out)
-
-		i := steps - 1
-
-		for i >= 0 && idx[i] == mItem {
-			idx[i] = 0
-			i--
-
-			if i < 0 {
-				return
-			}
+		newNum = swappedNum
+	case OpOct:
+		convertedNum, err := strconv.ParseInt(strconv.FormatInt(int64(num), 8), 10, 0)
+		if err != nil {
+			log.Fatalf("failed to convert int: %v", err)
 		}
-
-		idx[i] += 1
+		newNum = int(convertedNum)
+	case OpBksp:
+		newNum = num / 10
 	}
+
+	if newNum > 9999 {
+		return num
+	}
+	return newNum
 }
 
 func parseCommands(data string) []Cmd {
