@@ -59,7 +59,6 @@ package main
 
 import (
 	"os"
-	"path/filepath"
 	"testing"
 	"time"
 )
@@ -69,12 +68,13 @@ func TestPart1(t *testing.T) {
 		file string
 		want int
 	}{
-		{"example1.txt", 0},
+		{"testdata/example1.txt", -123},
+		{"input.txt", -123},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.file, func(t *testing.T) {
-			b, err := os.ReadFile(filepath.Join("testdata", tt.file))
+			b, err := os.ReadFile(tt.file)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -95,12 +95,13 @@ func TestPart2(t *testing.T) {
 		file string
 		want int
 	}{
-		{"example1.txt", 0},
+		{"testdata/example1.txt", -123},
+		{"input.txt", -123},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.file, func(t *testing.T) {
-			b, err := os.ReadFile(filepath.Join("testdata", tt.file))
+			b, err := os.ReadFile(tt.file)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -127,7 +128,7 @@ if [[ ! -f run.sh ]]; then
 	cat >run.sh <<'EOF'
 #!/usr/bin/env bash
 echo -e "\n\n========= Run at $(date '+%Y-%m-%d %H:%M:%S') ========="
-time { go test -v -failfast && go run .; }
+time go test -v -failfast
 EOF
 	chmod +x run.sh
 fi
