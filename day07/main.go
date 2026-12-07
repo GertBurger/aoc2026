@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"log"
 	"maps"
+	"math/big"
 	"slices"
 	"strconv"
 	"strings"
+
+	z3 "github.com/Z3Prover/z3/src/api/go"
 )
 
 type Point struct{ X, Y int }
@@ -63,9 +66,100 @@ func part1(data string) (int, int) {
 func part2(data string) (int, int) {
 	targetAnchors := parse(data)
 	target := "X"
-	positions := solvePositions(targetAnchors, target)
+	positions := solvePositions2(targetAnchors, target)
 	xy := positions[target]
 	return xy.X, xy.Y
+}
+
+func axis(p Point, i int) int {
+	if i == 0 {
+		return p.X
+	}
+	return p.Y
+}
+
+// z3Rat parses Z3's real-number text: "12.0", "(- 12.0)", "(/ 25 2)", "(- (/ 25 2))".
+func z3Rat(e *z3.Expr) (*big.Rat, error) {
+	s := e.String()
+	neg := strings.HasPrefix(s, "(- ")
+	if neg {
+		s = strings.TrimSuffix(strings.TrimPrefix(s, "(- "), ")")
+	}
+	if f := strings.Fields(strings.Trim(s, "()")); len(f) == 3 && f[0] == "/" {
+		s = f[1] + "/" + f[2]
+	}
+	r, ok := new(big.Rat).SetString(s)
+	if !ok {
+		return nil, fmt.Errorf("cannot parse z3 value %q", e.String())
+	}
+	if neg {
+		r.Neg(r)
+	}
+	return r, nil
+}
+
+func solvePositions2(targetAnchors TargetAnchors, goal string) TargetPositions {
+	ctx := z3.NewContext()
+	num := func(n int) *z3.Expr { return ctx.MkReal(n, 1) }
+	two := num(2)
+
+	vars := map[string]*z3.Expr{}
+	v := func(name string, i int) *z3.Expr {
+		key := name + [2]string{".x", ".y"}[i]
+		e, ok := vars[key]
+		if !ok {
+			e = ctx.MkRealConst(key)
+			vars[key] = e
+		}
+		return e
+	}
+	s := ctx.NewSolver()
+
+	for _, anchors := range targetAnchors {
+		for _, a := range anchors {
+			for i := range 2 { // 0 = x, 1 = y
+				t := v(a.target, i)
+				switch a.action {
+				case "at":
+					s.Assert(ctx.MkEq(t, num(axis(a.xy, i))))
+				case "from":
+					s.Assert(ctx.MkEq(t, ctx.MkAdd(v(a.l1, i), num(axis(a.xy, i)))))
+				case "between":
+					s.Assert(ctx.MkEq(ctx.MkMul(two, t), ctx.MkAdd(v(a.l1, i), v(a.l2, i))))
+				}
+			}
+		}
+	}
+	if st := s.Check(); st != z3.Satisfiable {
+		panic(fmt.Sprintf("constraints are %v", st))
+	}
+	model := s.Model()
+
+	var vals [2]*z3.Expr
+	var res [2]int
+	for i := range 2 {
+		vals[i], _ = model.Eval(v(goal, i), true)
+		r, err := z3Rat(vals[i])
+		if err != nil {
+			panic(err)
+		}
+		if !r.IsInt() {
+			panic(fmt.Sprintf("%s is not on an integer coordinate: %s", goal, r.RatString()))
+		}
+		res[i] = int(r.Num().Int64())
+	}
+
+	s.Push()
+	s.Assert(ctx.MkOr(
+		ctx.MkNot(ctx.MkEq(v(goal, 0), vals[0])),
+		ctx.MkNot(ctx.MkEq(v(goal, 1), vals[1])),
+	))
+	if s.Check() != z3.Unsatisfiable {
+		panic(goal + " is not determined by the input")
+	}
+	s.Pop(1)
+
+	return TargetPositions{goal: {res[0], res[1]}}
 }
 
 func solvePositions(targetAnchors TargetAnchors, goal string) TargetPositions {

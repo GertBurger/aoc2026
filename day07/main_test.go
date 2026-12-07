@@ -46,7 +46,7 @@ func TestPart2(t *testing.T) {
 		wantY int
 	}{
 		// {"testdata/example2.txt", 10185, 13797},
-		{"input.txt", -123, -123},
+		{"input.txt", 12465, 15292},
 	}
 
 	for _, tt := range tests {
