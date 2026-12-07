@@ -42,7 +42,7 @@ func TestPart2(t *testing.T) {
 		y       int
 	}{
 		{"testdata/example1.txt", map[int][2]int{1: {11, 20}, 2: {10, 22}, 3: {12, 20}}, 7, 12, 22},
-		{"input.txt", map[int][2]int{1: {47, 30}, 2: {29, 59}, 3: {56, 35}}, 2026, 0, 0},
+		{"input.txt", map[int][2]int{1: {47, 30}, 2: {29, 59}, 3: {56, 35}}, 2026, 31, 40},
 	}
 
 	for _, tt := range tests {

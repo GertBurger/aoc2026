@@ -42,9 +42,8 @@ func ms(d time.Duration) string {
 
 func part1(data string) int {
 	lights := parse(data)
-	// log.Printf("Lights %v", lights)
 	verifyLights(lights)
-	return findCenter(lights)
+	return findCenter2(lights)
 }
 
 func part2(data string, anchors map[int][2]int, light int) (int, int) {
@@ -59,8 +58,134 @@ func part2(data string, anchors map[int][2]int, light int) (int, int) {
 	return x, y
 }
 
+func findCenter2(lights map[int]*Light) int {
+	gridSize := int(math.Sqrt(float64(len(lights))))
+	grid := buildGrid(lights, 0, 0)
+	return grid[gridSize/2][gridSize/2]
+}
+
+func buildGrid(lights map[int]*Light, startCorner int, cornerDirection int) [][]int {
+	gridSize := int(math.Sqrt(float64(len(lights))))
+	firstRow := getFirstRow(lights, startCorner, cornerDirection)
+	grid := [][]int{firstRow}
+
+	// log.Printf("First row is %v", firstRow)
+	assertValidSide(firstRow, lights)
+
+	seen := map[int]bool{}
+	for _, light := range firstRow {
+		seen[light] = true
+	}
+
+	for y := 1; y < gridSize; y++ {
+		prevRow := grid[y-1]
+		row := make([]int, gridSize)
+
+		for x := range gridSize {
+			found := false
+			above := prevRow[x]
+			for _, light := range lights {
+				if _, hasSeen := seen[light.number]; hasSeen {
+					continue
+				}
+				if slices.Contains(light.links, above) {
+					row[x] = light.number
+					// log.Printf("Light %v links to %d", light, above)
+					found = true
+					seen[light.number] = true
+					break
+				}
+			}
+
+			if !found {
+				log.Fatalf("Could not find neighbour of ")
+			}
+		}
+
+		// log.Printf("Row: %v", row)
+		grid = append(grid, row)
+	}
+	return grid
+}
+
+func assertValidSide(row []int, lights map[int]*Light) {
+	for i := 1; i < len(row)-1; i++ {
+		light := lights[row[i]]
+		if !isEdge(light) {
+			log.Fatalf("Non-edge node %v at %d", light, i)
+		}
+	}
+	c1 := lights[row[0]]
+	c2 := lights[row[len(row)-1]]
+	if !isCorner(c1) {
+		log.Fatalf("Non-corner node %v", c1)
+	}
+	if !isCorner(c2) {
+		log.Fatalf("Non-corner node %v", c2)
+	}
+}
+
+func getFirstRow(lights map[int]*Light, startCorner int, cornerDirection int) []int {
+	corners := findCorners(lights)
+	slices.Sort(corners)
+	corner := corners[startCorner]
+	row := []int{corner}
+	node := lights[corner]
+	otherCornerEdge := node.links[cornerDirection]
+
+	for node != nil {
+		// log.Printf("Node is %v, row is %v", node, row)
+		nodeChanged := false
+		for _, link := range node.links {
+			linkLight := lights[link]
+			if link == otherCornerEdge {
+				// log.Print(" wrong edge")
+				continue
+			}
+
+			if isBody(linkLight) {
+				// log.Printf(" not edge/corner %v", linkLight)
+				continue
+			}
+
+			if slices.Contains(row, link) {
+				// log.Printf(" prev edge %d", link)
+				continue
+			}
+
+			if isCorner(linkLight) {
+				node = nil
+			} else {
+				node = linkLight
+			}
+
+			row = append(row, link)
+			// log.Printf("Adding %v", link)
+			nodeChanged = true
+		}
+
+		if !nodeChanged {
+			log.Fatalf("Node %v could not be progressed on", node)
+		}
+	}
+
+	return row
+}
+
+func isCorner(light *Light) bool {
+	return len(light.links) == 2
+}
+
+func isEdge(light *Light) bool {
+	return len(light.links) == 3
+}
+
+func isBody(light *Light) bool {
+	return len(light.links) == 4
+}
+
 func findLightPos(lights map[int]*Light, anchors map[int][2]int, light int) (int, int, bool) {
-	grids := makeGrids(lights)
+	grids := makeGrids2(lights)
 
 	for _, grid := range grids {
 		grid, dx, dy, ok := alignGrid(grid, anchors)
@@ -106,11 +231,21 @@ func alignGrid(grid [][]int, anchors map[int][2]int) ([][]int, int, int, bool) {
 	return grid, a0dx, a0dy, a0dx == a1dx && a1dx == a2dx && a0dy == a1dy && a1dy == a2dy
 }
 
+func makeGrids2(lights map[int]*Light) [][][]int {
+	grids := [][][]int{}
+	for direction := range 2 {
+		for corner := range 4 {
+			grids = append(grids, buildGrid(lights, corner, direction))
+		}
+	}
+	return grids
+}
+
 func makeGrids(lights map[int]*Light) [][][]int {
 	sides := sidesFromCorners(lights)
 	expectedLength := len(sides[0])
 
-	log.Printf("Sides is %v", sides)
+	// log.Printf("Sides is %v", sides)
 	grids := [][][]int{}
 
 	for i := range 4 {
@@ -125,7 +260,7 @@ func makeGrids(lights map[int]*Light) [][][]int {
 	}
 	slices.Reverse(sides)
 
-	log.Printf("Sides are %v now", sides)
+	// log.Printf("Sides are %v now", sides)
 
 	for i := range 4 {
 		top := sides[i]
@@ -394,6 +529,10 @@ func parse(data string) map[int]*Light {
 				// log.Printf("  Linked %v to %v", parentLight, linkedLight)
 			}
 		}
+	}
+
+	for _, light := range lights {
+		slices.Sort(light.links)
 	}
 
 	return lights
