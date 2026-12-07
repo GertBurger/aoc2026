@@ -15,34 +15,6 @@ if [[ ! -f main.go ]]; then
 	cat >main.go <<'EOF'
 package main
 
-import (
-	"fmt"
-	"log"
-	"os"
-	"strings"
-	"time"
-)
-
-func main() {
-	inputBytes, err := os.ReadFile("input.txt")
-	if err != nil {
-		log.Fatal(err)
-	}
-	input := strings.TrimSpace(string(inputBytes))
-
-	start := time.Now()
-	p1 := part1(input)
-	fmt.Printf("Part1 input is %d (%s)\n", p1, ms(time.Since(start)))
-
-	start = time.Now()
-	p2 := part2(input)
-	fmt.Printf("Part2 input is %d (%s)\n", p2, ms(time.Since(start)))
-}
-
-func ms(d time.Duration) string {
-	return fmt.Sprintf("%010.6fms", float64(d)/float64(time.Millisecond))
-}
-
 func part1(data string) int {
 	return 0
 }
@@ -58,10 +30,15 @@ if [[ ! -f main_test.go ]]; then
 package main
 
 import (
+	"fmt"
 	"os"
 	"testing"
 	"time"
 )
+
+func ms(d time.Duration) string {
+	return fmt.Sprintf("%010.6fms", float64(d)/float64(time.Millisecond))
+}
 
 func TestPart1(t *testing.T) {
 	tests := []struct {
