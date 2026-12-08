@@ -41,7 +41,7 @@ func TestPart2(t *testing.T) {
 		length int
 		want   string
 	}{
-		{"abcde", 60, 8, "TODO"},
+		{"abcde", 60, 8, "edebcaac"},
 		{"kpscdgjf", 1449, 16, "TODO"},
 	}
 
