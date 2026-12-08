@@ -18,7 +18,7 @@ func TestPart1(t *testing.T) {
 		want   string
 	}{
 		{"abcde", 60, 8, "dceacbed"},
-		{"kpscdgjf", 1449, 16, "TODO"},
+		{"kpscdgjf", 1449, 16, "sjgdckfjgdpsdcsj"},
 	}
 
 	for _, tt := range tests {
