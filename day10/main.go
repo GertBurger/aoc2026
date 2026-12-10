@@ -2,8 +2,10 @@ package main
 
 import (
 	"fmt"
+	"log"
 	"slices"
 	"strings"
+	"time"
 )
 
 type (
@@ -80,7 +82,7 @@ func parseBoards(data string) []Board {
 	return boards
 }
 
-func solveBoard(board *Board) int {
+func solveBoard1(board *Board) int {
 	robots := findOnBoard(board, "@")
 	shields := findOnBoard(board, "S")
 
@@ -94,6 +96,90 @@ func solveBoard(board *Board) int {
 	}
 
 	return total
+}
+
+type stateKey [16]uint16
+
+func mk(positions []Point) stateKey {
+	if len(positions) > len(stateKey{}) {
+		panic(fmt.Sprintf("mk: %d robots, at most %d supported", len(positions), len(stateKey{})))
+	}
+
+	var key stateKey
+	for i, p := range positions {
+		key[i] = uint16(p.y<<7 | p.x)
+	}
+
+	return key
+}
+
+func solveBoard2(board *Board) int {
+	dirs := [4]Point{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
+	robots := findOnBoard(board, "@")
+	log.Printf("Robots start at %v", robots)
+	dist := map[stateKey]int{mk(robots): 0}
+	queue := [][]Point{robots}
+	maxDist := 0
+
+	lastTime := time.Now()
+
+	for len(queue) > 0 {
+		cur := queue[0]
+		queue = queue[1:]
+		curDist := dist[mk(cur)]
+		nextDist := curDist + 1
+
+		reachedTarget := true
+		// fmt.Printf("Robots at %v with dist %d and on: ", cur, curDist)
+		for _, position := range cur {
+			cell := board.Get(position)
+			// fmt.Print(cell)
+			if cell != "S" {
+				reachedTarget = false
+			}
+		}
+		// fmt.Print("\n")
+
+		if reachedTarget {
+			return curDist
+		}
+
+		for _, dir := range dirs {
+			next := slices.Clone(cur)
+
+			// Move robots in `dir`, if possible
+			for i, robot := range cur {
+				robotNext := robot.Add(dir)
+
+				// If valid next tile, then move robot, else robot stays where it is
+				if board.Get(robotNext) != "#" {
+					next[i] = robotNext
+				}
+			}
+
+			if slices.Equal(cur, next) {
+				continue
+			}
+
+			// Check if new positions are better than existing ones. If so record dist and queue it
+			if seenDist, hasSeen := dist[mk(next)]; hasSeen {
+				if nextDist < seenDist {
+					log.Printf("Already seen %v with dist %d, got %d now", next, seenDist, nextDist)
+					dist[mk(next)] = nextDist
+				}
+			} else {
+				if nextDist > maxDist {
+					maxDist = nextDist
+					log.Printf("New max dist %d in %s", maxDist, time.Since(lastTime))
+					lastTime = time.Now()
+				}
+				dist[mk(next)] = nextDist
+				queue = append(queue, next)
+			}
+		}
+	}
+
+	return -1
 }
 
 func findOnBoard(board *Board, target string) []Point {
@@ -170,7 +256,7 @@ func part1(data string) int {
 	boards := parseBoards(data)
 
 	for _, board := range boards {
-		score := solveBoard(&board)
+		score := solveBoard1(&board)
 		total *= score
 	}
 
@@ -182,7 +268,8 @@ func part2(data string) int {
 	boards := parseBoards(data)
 
 	for _, board := range boards {
-		score := solveBoard(&board)
+		printBoard(&board)
+		score := solveBoard2(&board)
 		total *= score
 	}
 
