@@ -1,6 +1,7 @@
 package main
 
 import (
+	"container/heap"
 	"fmt"
 	"log"
 	"slices"
@@ -98,9 +99,11 @@ func solveBoard1(board *Board) int {
 	return total
 }
 
+type Positions = []Point
+
 type stateKey [16]uint16
 
-func mk(positions []Point) stateKey {
+func mk(positions Positions) stateKey {
 	if len(positions) > len(stateKey{}) {
 		panic(fmt.Sprintf("mk: %d robots, at most %d supported", len(positions), len(stateKey{})))
 	}
@@ -113,19 +116,38 @@ func mk(positions []Point) stateKey {
 	return key
 }
 
+type QueueEntry struct {
+	positions Positions
+	score     int
+}
+
+type PQ []QueueEntry
+
+func (q PQ) Len() int           { return len(q) }
+func (q PQ) Less(i, j int) bool { return q[i].score < q[j].score }
+func (q PQ) Swap(i, j int)      { q[i], q[j] = q[j], q[i] }
+func (q *PQ) Push(x any)        { *q = append(*q, x.(QueueEntry)) }
+func (q *PQ) Pop() any {
+	old := *q
+	e := old[len(old)-1]
+	*q = old[:len(old)-1]
+	return e
+}
+
 func solveBoard2(board *Board) int {
 	dirs := [4]Point{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}
 	robots := findOnBoard(board, "@")
+	shields := findOnBoard(board, "S")
 	log.Printf("Robots start at %v", robots)
 	dist := map[stateKey]int{mk(robots): 0}
-	queue := [][]Point{robots}
+	queue := &PQ{{positions: robots, score: 0}}
 	maxDist := 0
 
 	lastTime := time.Now()
 
-	for len(queue) > 0 {
-		cur := queue[0]
-		queue = queue[1:]
+	for queue.Len() > 0 {
+		curEntry := heap.Pop(queue).(QueueEntry)
+		cur := curEntry.positions
 		curDist := dist[mk(cur)]
 		nextDist := curDist + 1
 
@@ -164,8 +186,9 @@ func solveBoard2(board *Board) int {
 			// Check if new positions are better than existing ones. If so record dist and queue it
 			if seenDist, hasSeen := dist[mk(next)]; hasSeen {
 				if nextDist < seenDist {
-					log.Printf("Already seen %v with dist %d, got %d now", next, seenDist, nextDist)
+					// log.Printf("Already seen %v with dist %d, got %d now", next, seenDist, nextDist)
 					dist[mk(next)] = nextDist
+					heap.Push(queue, QueueEntry{positions: next, score: nextDist + remainingDistance(next, shields)})
 				}
 			} else {
 				if nextDist > maxDist {
@@ -174,12 +197,30 @@ func solveBoard2(board *Board) int {
 					lastTime = time.Now()
 				}
 				dist[mk(next)] = nextDist
-				queue = append(queue, next)
+				heap.Push(queue, QueueEntry{positions: next, score: nextDist + remainingDistance(next, shields)})
 			}
 		}
 	}
 
 	return -1
+}
+
+func remainingDistance(next Positions, shields []Point) int {
+	mx := 0
+	for i := range len(next) {
+		dx := abs(shields[i].x - next[i].x)
+		dy := abs(shields[i].y - next[i].y)
+
+		mx = max(mx, dx+dy)
+	}
+	return mx
+}
+
+func abs(a int) int {
+	if a > 0 {
+		return a
+	}
+	return -a
 }
 
 func findOnBoard(board *Board, target string) []Point {
