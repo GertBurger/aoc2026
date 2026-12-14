@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"log"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -20,6 +21,13 @@ func NewUF(n int) *UF {
 		u.size[i] = 1
 	}
 	return u
+}
+
+func (u *UF) Clone() *UF {
+	return &UF{
+		parent: slices.Clone(u.parent),
+		size:   slices.Clone(u.size),
+	}
 }
 
 func (u *UF) Find(x int) int {
@@ -79,11 +87,23 @@ func (p Point) Add(o Point) Point {
 type (
 	BoardMap = map[Point]string
 	Board    struct {
-		m  BoardMap
-		mx int
-		my int
+		m       BoardMap
+		empties map[Point]bool
+		uf      *UF
+		mx      int
+		my      int
 	}
 )
+
+func (b *Board) Clone() *Board {
+	return &Board{
+		m:       maps.Clone(b.m),
+		empties: maps.Clone(b.empties),
+		uf:      b.uf.Clone(),
+		mx:      b.mx,
+		my:      b.my,
+	}
+}
 
 func (b *Board) Get(x, y int) string {
 	tile, hasPosition := b.m[Point{x, y}]
@@ -96,7 +116,25 @@ func (b *Board) Get(x, y int) string {
 }
 
 func (b *Board) Set(x, y int, tile string) {
-	b.m[Point{x, y}] = tile
+	p := Point{x, y}
+	b.m[p] = tile
+	if tile == "." {
+		b.empties[p] = true
+		return
+	}
+	delete(b.empties, p)
+
+	if b.uf == nil {
+		return
+	}
+	for i, d := range dirs {
+		n := p.Add(d)
+		nt := b.Get(n.X, n.Y)
+		if nt == "." || TileConnections[tile][i] == 0 || TileConnections[nt][(i+2)%4] == 0 {
+			continue
+		}
+		b.uf.Union(b.ToI(x, y), b.ToI(n.X, n.Y))
+	}
 }
 
 func (b *Board) ToI(x, y int) int {
@@ -130,13 +168,13 @@ var TileConnections = map[string]Mask{
 }
 
 func parseBoard(data string) *Board {
-	board := &Board{m: BoardMap{}}
+	board := &Board{m: BoardMap{}, empties: map[Point]bool{}}
 	y := 0
 
 	for line := range strings.Lines(data) {
 		line = strings.TrimSpace(line)
 		for x, v := range line {
-			board.m[Point{x, y}] = string(v)
+			board.Set(x, y, string(v))
 		}
 
 		board.mx = len(line)
@@ -145,6 +183,7 @@ func parseBoard(data string) *Board {
 	}
 
 	board.my = y
+	board.uf = generateUF(board)
 	return board
 }
 
@@ -294,44 +333,6 @@ func findOnBoard(board *Board, targets string) []Point {
 	return positions
 }
 
-func solveBoard2(board *Board) {
-}
-
-func solveBoard1(board *Board) {
-	var makeProgress bool
-
-	for range 20 {
-		makeProgress = false
-		empties := findOnBoard(board, ".")
-		for _, empty := range empties {
-			x := empty.X
-			y := empty.Y
-			// fmt.Print("\n")
-			possibilities := findPossibilities(board, x, y)
-
-			if len(possibilities) > 1 {
-				// log.Fatalf("Too many possibilities for (%d, %d): %v", x, y, possibilities)
-				continue
-			}
-
-			if len(possibilities) == 1 {
-				// ct := board.Get(x, y)
-				// fmt.Printf("Replacing %s at (%d, %d) with %s\n", ct, x, y, possibilities[0])
-				board.Set(x, y, possibilities[0])
-				makeProgress = true
-			}
-		}
-
-		if !makeProgress {
-			break
-		}
-	}
-
-	if makeProgress {
-		fmt.Print("Ran out of cycles to solve board\n")
-	}
-}
-
 func getLinkedPositions(board *Board, x, y int) []Point {
 	positions := []Point{}
 	neighbours := getNeighbours(board, x, y)
@@ -394,11 +395,6 @@ tc:
 
 		if numConnections < 2 {
 			// fmt.Printf("   insufficient connections for %s\n", tile)
-			continue tc
-		}
-
-		if numConnections > 2 {
-			// fmt.Printf("   too many connections for %s\n", tile)
 			continue tc
 		}
 
@@ -490,6 +486,118 @@ func findGroups(board *Board, targets string) [][]Point {
 	return groups
 }
 
+func solveBoard1(board *Board) {
+	var makeProgress bool
+
+	for range 20 {
+		makeProgress = false
+		empties := findOnBoard(board, ".")
+		for _, empty := range empties {
+			x := empty.X
+			y := empty.Y
+			// fmt.Print("\n")
+			possibilities := findPossibilities(board, x, y)
+
+			if len(possibilities) > 1 {
+				// log.Fatalf("Too many possibilities for (%d, %d): %v", x, y, possibilities)
+				continue
+			}
+
+			if len(possibilities) == 1 {
+				// ct := board.Get(x, y)
+				// fmt.Printf("Replacing %s at (%d, %d) with %s\n", ct, x, y, possibilities[0])
+				board.Set(x, y, possibilities[0])
+				makeProgress = true
+			}
+		}
+
+		if !makeProgress {
+			break
+		}
+	}
+
+	if makeProgress {
+		fmt.Print("Ran out of cycles to solve board\n")
+	}
+}
+
+func solveBoard2(board *Board) *Board {
+	return DFS(board, 0)
+}
+
+func DFS(board *Board, depth int) *Board {
+	// log.Printf("DFS depth %d", depth)
+	// if depth > 12 {
+	// printBoard(board)
+	// }
+	if invalid(board) {
+		return nil
+	}
+
+	empty, possibilities, ok := nextOpen(board)
+	if !ok {
+		return board
+	}
+
+	if len(possibilities) == 0 {
+		return nil
+	}
+
+	for _, possibility := range possibilities {
+		nb := board.Clone()
+		nb.Set(empty.X, empty.Y, possibility)
+		solveBoard1(nb)
+
+		if res := DFS(nb, depth+1); res != nil {
+			return res
+		}
+	}
+
+	return nil
+}
+
+func nextOpen(board *Board) (Point, []string, bool) {
+	for y := range board.my {
+		for x := range board.mx {
+			if board.Get(x, y) != "." {
+				continue
+			}
+			empty := Point{x, y}
+			possibilities := findPossibilities(board, empty.X, empty.Y)
+			return empty, possibilities, true
+		}
+	}
+
+	return Point{}, nil, false
+}
+
+func invalid(board *Board) bool {
+	groups := getUFGroups(board, board.uf)
+
+	if len(board.empties) == 0 {
+		return len(groups) > 1
+	}
+
+	for _, members := range groups {
+		if isClosed(board, members) {
+			return true
+		}
+	}
+
+	return false
+}
+
+func isClosed(board *Board, members []int) bool {
+	for _, member := range members {
+		x, y := board.ToXY(member)
+		if len(getLinkedPositions(board, x, y)) != 2 {
+			return false
+		}
+	}
+
+	return true
+}
+
 func part1(data string) int {
 	board := parseBoard(data)
 	solveBoard1(board)
@@ -498,15 +606,14 @@ func part1(data string) int {
 
 func part2(data string) int {
 	board := parseBoard(data)
+	// printBoard(board)
+	board = solveBoard2(board)
 	printBoard(board)
-	solveBoard1(board)
-	solveBoard2(board)
-	printBoard(board)
-	groups := getUFGroups(board, generateUF(board))
-	log.Printf("Found %d sets: %v", len(groups), groups)
-	for group, members := range groups {
-		log.Printf("Group %d: %v", group, members)
-		printBoardGroup(board, UF2XY(board, members), false)
-	}
+	// groups := getUFGroups(board, generateUF(board))
+	// log.Printf("Found %d sets: %v", len(groups), groups)
+	// for group, members := range groups {
+	// 	log.Printf("Group %d: %v", group, members)
+	// 	printBoardGroup(board, UF2XY(board, members), false)
+	// }
 	return calcPrintTime(board)
 }
