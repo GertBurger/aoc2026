@@ -60,6 +60,10 @@ func (p Point) Add(o Point) Point {
 	return Point{p.X + o.X, p.Y + o.Y}
 }
 
+func (p Point) Div(d int) Point {
+	return Point{p.X / d, p.Y / d}
+}
+
 func (p Point) String() string {
 	return fmt.Sprintf("%d,%d", p.X, p.Y)
 }
@@ -100,24 +104,30 @@ func (q *PQ) Pop() any {
 }
 
 type (
+	PathCosts = [10][6]int
 	ChartData = map[Point]string
 	Chart     struct {
 		name      string
 		recursive ChartData
 		mundane   ChartData
 		mx        int
-		my        int
 		entrances [4]Point
-		pathCosts [6]int
+		pathCosts PathCosts
 	}
 )
 
 type Charts = map[string]*Chart
 
-func printChartData(data ChartData, mx, my int) {
-	for y := range my {
+func printChart(charts Charts, name string, mundane bool) {
+	chart := charts[name]
+	mx := chart.mx
+	for y := range mx {
 		for x := range mx {
-			fmt.Print(data[Point{X: x, Y: y}])
+			if mundane {
+				fmt.Print(chart.mundane[Point{X: x, Y: y}])
+			} else {
+				fmt.Print(chart.recursive[Point{X: x, Y: y}])
+			}
 		}
 		fmt.Println()
 	}
@@ -146,7 +156,6 @@ func parseData(data string) Charts {
 		for y, row := range slices.Collect(strings.Lines(sections[2])) {
 			row = strings.TrimSpace(row)
 			chart.mx = len(row)
-			chart.my = y + 1
 
 			for x, cell := range row {
 				chart.mundane[Point{X: x, Y: y}] = string(cell)
@@ -154,7 +163,7 @@ func parseData(data string) Charts {
 		}
 
 		chart.entrances = findEntrances(&chart)
-		chart.pathCosts = calculatePathCosts(&chart)
+		chart.pathCosts = PathCosts{calculatePathCosts(&chart)}
 
 		charts[chart.name] = &chart
 	}
@@ -166,9 +175,9 @@ func findEntrances(chart *Chart) [4]Point {
 	entrances := [4]Point{}
 
 	entrances[0] = Point{X: chart.mx / 2, Y: 0}
-	entrances[1] = Point{X: chart.mx - 1, Y: chart.my / 2}
-	entrances[2] = Point{X: chart.mx / 2, Y: chart.my - 1}
-	entrances[3] = Point{X: 0, Y: chart.my / 2}
+	entrances[1] = Point{X: chart.mx - 1, Y: chart.mx / 2}
+	entrances[2] = Point{X: chart.mx / 2, Y: chart.mx - 1}
+	entrances[3] = Point{X: 0, Y: chart.mx / 2}
 
 	for _, entrance := range entrances {
 		tile := chart.mundane[entrance]
@@ -191,7 +200,7 @@ func calculatePathCosts(chart *Chart) [6]int {
 
 			path := shortestMundanePath(chart, start, end)
 			if path != nil {
-				paths[count] = len(path)
+				paths[count] = len(path) - 1
 			} else {
 				paths[count] = math.MaxInt
 			}
@@ -247,20 +256,15 @@ func shortestMundanePath(chart *Chart, start, end Point) []Point {
 	return nil
 }
 
-func shortestRecursivePath(charts Charts, name string, expansions int) (int, []State) {
-	totalSize := getTotalSize(charts["T"].mx, expansions+1)
-	log.Printf("shortestRecursivePath(%s, %d) with total size %d x %d", name, expansions, totalSize, totalSize)
+func shortestRecursivePath(charts Charts, name string, expansions int, start, end State) int {
+	log.Printf("shortestRecursivePath(%s, %d) with start %s and end %s", name, expansions, start, end)
 
 	dist := map[State]int{}
 	queue := &PQ{}
 	prev := map[State]State{}
 
-	// Multi start
-	for y := range totalSize {
-		startState := State{position: Point{X: 0, Y: y}, door: DirLeft}
-		dist[startState] = 0
-		heap.Push(queue, PQEntry{state: startState, score: 0})
-	}
+	dist[start] = 0
+	heap.Push(queue, PQEntry{state: start, score: 0})
 
 	for queue.Len() > 0 {
 		curEntry := heap.Pop(queue).(PQEntry)
@@ -268,22 +272,14 @@ func shortestRecursivePath(charts Charts, name string, expansions int) (int, []S
 		cur := curEntry.state
 		curDist := dist[cur]
 
-		if cur.position.X == totalSize-1 && cur.door == DirRight {
-			path := []State{}
-			node := cur
-			for {
-				path = append(path, node)
-
-				if node.position.X == 0 && node.door == DirLeft {
-					break
-				}
-				node = prev[node]
-			}
-			slices.Reverse(path)
-			return curDist, path
+		if cur == end {
+			return curDist
 		}
 
-		for _, nextOption := range getNextOptions(charts, expansions, cur) {
+		tile := charts[name].recursive[cur.position]
+
+		for _, nextOption := range getNextOptions(charts, tile, expansions, cur) {
+			// log.Printf("nextOption is %v", nextOption)
 			nextDist := curDist + nextOption.cost
 			seenDist, hasSeen := dist[nextOption.state]
 			if !hasSeen || nextDist < seenDist {
@@ -294,29 +290,25 @@ func shortestRecursivePath(charts Charts, name string, expansions int) (int, []S
 		}
 	}
 
-	return -1, []State{}
+	return math.MaxInt
 }
 
-func getNextOptions(charts Charts, expansions int, state State) []Option {
+func getNextOptions(charts Charts, name string, expansions int, state State) []Option {
+	chart := charts[name]
 	options := []Option{}
 
-	room := roomAt(charts, expansions, state.position)
-	chart := charts[room]
-
 	// log.Printf("pathCosts %v", chart.pathCosts)
-
 	for _, targetDoor := range RoomCrossings[state.door] {
-		targetDoorCost := chart.pathCosts[DirToPathCostIndex(state.door, targetDoor)]
+		targetDoorCost := chart.pathCosts[expansions][DirToPathCostIndex(state.door, targetDoor)]
 		if targetDoorCost < math.MaxInt {
-			options = append(options, Option{state: State{position: state.position, door: targetDoor}, cost: targetDoorCost - 1})
+			options = append(options, Option{state: State{position: state.position, door: targetDoor}, cost: targetDoorCost})
 		}
 	}
 
 	neighbourDoor := RoomConnections[state.door]
 	neighbourPosition := state.position.Add(Directions[state.door])
-	width := getTotalSize(chart.mx, expansions+1)
 
-	if neighbourPosition.X >= 0 && neighbourPosition.Y >= 0 && neighbourPosition.X < width && neighbourPosition.Y < width {
+	if neighbourPosition.X >= 0 && neighbourPosition.Y >= 0 && neighbourPosition.X < chart.mx && neighbourPosition.Y < chart.mx {
 		options = append(options, Option{state: State{position: neighbourPosition, door: neighbourDoor}, cost: 1})
 	}
 
@@ -324,58 +316,51 @@ func getNextOptions(charts Charts, expansions int, state State) []Option {
 	return options
 }
 
+func middleTile(door int, size int) Point {
+	switch door {
+	case DirUp:
+		return Point{X: size / 2, Y: 0}
+	case DirRight:
+		return Point{X: size - 1, Y: size / 2}
+	case DirDown:
+		return Point{X: size / 2, Y: size - 1}
+	case DirLeft:
+		return Point{X: 0, Y: size / 2}
+	default:
+		log.Fatalf("Invalid door %d", door)
+	}
+	panic("")
+}
+
 func findShortestRecursivePath(charts Charts, expansions int) int {
-	cost, path := shortestRecursivePath(charts, "T", expansions)
-	log.Printf("Cost is %d with path: %v", cost, path)
-	return cost
-}
-
-func roomAt(charts Charts, expansions int, p Point) string {
-	name := "T"
-	mx := charts[name].mx
-	width := getTotalSize(mx, expansions)
-
-	for range expansions + 1 {
-		blockPoint := Point{X: p.X / width, Y: p.Y / width}
-		p = Point{X: p.X % width, Y: p.Y % width}
-		name = charts[name].recursive[blockPoint]
-		width /= mx
+	for level := range expansions + 1 {
+		for chartName, chart := range charts {
+			printChart(charts, chartName, false)
+			for dir1 := range 3 {
+				for dir2 := dir1 + 1; dir2 < 4; dir2++ {
+					start := State{position: middleTile(dir1, chart.mx), door: dir1}
+					end := State{position: middleTile(dir2, chart.mx), door: dir2}
+					cost := shortestRecursivePath(charts, chartName, level, start, end)
+					charts[chartName].pathCosts[level+1][DirToPathCostIndex(dir1, dir2)] = cost
+					// log.Printf("shortestRecursivePath had cost %d", cost)
+				}
+			}
+			log.Printf("Chart %s at level %d had costs %d", chartName, level, charts[chartName].pathCosts)
+		}
 	}
-
-	return name
-}
-
-func getTotalSize(mx int, expansions int) int {
-	width := 1
-
-	for range expansions {
-		width *= mx
+	for level := range expansions + 2 {
+		log.Printf("T cost at expansion %d: %d", level, charts["T"].pathCosts[level][DirToPathCostIndex(DirLeft, DirRight)])
 	}
-
-	return width
+	return charts["T"].pathCosts[expansions+1][DirToPathCostIndex(DirLeft, DirRight)]
 }
 
 func part1(data string, expansions int) int {
 	charts := parseData(data)
-
-	// for _, chart := range charts {
-	// 	log.Printf("Entrances for %s (%dx%d) is %v", chart.name, chart.mx, chart.my, chart.entrances)
-	// 	for i, cost := range chart.pathCosts {
-	// 		log.Printf("  Path %d cost %d", i, cost)
-	// 	}
-	// }
 
 	if expansions < 0 {
 		log.Fatalf("expansions %d is too low", expansions)
 	}
 
 	return findShortestRecursivePath(charts, expansions)
-
-	// return -1 //19472200
-}
-
-func part2(data string) int {
-	charts := parseData(data)
-	printChartData(charts["2"].recursive, 5, 5)
-	return 0
+	// return -1
 }
